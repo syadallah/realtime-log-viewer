@@ -1,8 +1,10 @@
 type LogFiltersProps = {
   selectedLevel: string;
   selectedService: string;
+  searchQuery: string;
   onLevelChange: (level: string) => void;
   onServiceChange: (service: string) => void;
+  onSearchChange: (query: string) => void;
   // Available services from the retained logs.
   services: string[];
   // Function to reset both filters.
@@ -12,13 +14,25 @@ type LogFiltersProps = {
 export function LogFilters({
   selectedLevel,
   selectedService,
-  services,
+  onSearchChange,
+  searchQuery,
   onLevelChange,
   onServiceChange,
   onClear,
+  services,
 }: LogFiltersProps) {
   return (
     <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+        
+      {/* Search logs. */}
+      <input
+        type="search"
+        placeholder="Search log messages..."
+        aria-label="Search log messages"
+        value={searchQuery}
+        onChange={(event) => onSearchChange(event.target.value)}
+      />
+
       {/* Select log severity. */}
       <select
         aria-label="Filter by log level"

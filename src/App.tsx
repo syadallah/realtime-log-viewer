@@ -8,6 +8,7 @@ export default function App() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [selectedLevel, setSelectedLevel] = useState("all");
   const [selectedService, setSelectedService] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const bufferRef = useRef<LogEntry[]>([]);
 
   useEffect(() => {
@@ -122,7 +123,11 @@ export default function App() {
     const matchesService =
       selectedService === "all" || log.service === selectedService;
 
-    return matchesLevel && matchesService;
+    const matchesSearch = log.message
+      .toLowerCase()
+      .includes(searchQuery.trim().toLowerCase());
+
+    return matchesLevel && matchesService && matchesSearch;
   });
 
   // Build the list of services for the dropdown.
@@ -149,9 +154,12 @@ export default function App() {
         services={uniqueServices}
         onLevelChange={setSelectedLevel}
         onServiceChange={setSelectedService}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
         onClear={() => {
           setSelectedLevel("all");
           setSelectedService("all");
+          setSearchQuery("");
         }}
       />
 
