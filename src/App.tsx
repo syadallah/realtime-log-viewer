@@ -11,9 +11,11 @@ export default function App() {
     const unsubscribe = firehose.on("entry", (entry) => {
       // Add the new log to the previous list.
       setLogs((prev) => {
-        const updatedLogs = [...prev, entry];
+        // Check for duplicate.
+        const isDuplicate = prev.some((log) => log.id === entry.id)
+        if (isDuplicate) return prev
 
-        return updatedLogs;
+        return [...prev, entry];
       });
     });
 
@@ -66,7 +68,7 @@ export default function App() {
       </div>
 
       <Workbench />
-      
+
     </main>
   );
 }
