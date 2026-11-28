@@ -8,70 +8,107 @@ export default function App() {
   const bufferRef = useRef<LogEntry[]>([]);
 
   useEffect(() => {
-    // Keep only the latest 2,000 unique entries.
+    // Maximum number of logs retained in React state.
     const MAX_LOGS = 2000;
 
-    // Process pending entries every 100 milliseconds.
+    // Process incoming logs every 100 milliseconds.
     const FLUSH_INTERVAL = 100;
 
-    // Subscribe before connecting.
-    const unsubscribe = firehose.on("entry", (entry) => {
-      // Store each incoming entry without updating React state.
+    // Wait 6 seconds before reconnecting.
+    const RECONNECT_DELAY = 6000;
+
+    // Track whether React has cleaned up this effect.
+    let stopped = false;
+
+    // Hold the reconnect timer so we can cancel it.
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    // Subscribe to incoming log entries.
+    const unsubscribeEntry = firehose.on("entry", (entry) => {
+      // Collect entries without triggering a React render.
       bufferRef.current.push(entry);
     });
 
-    // Set up a timer that processes buffered entries in batches.
+    // Listen for unexpected connection closures.
+    const unsubscribeClose = firehose.on("close", () => {
+      // Do not reconnect after intentional cleanup.
+      if (stopped) return;
+
+      // Avoid scheduling multiple reconnect attempts.
+      if (reconnectTimer !== null) return;
+
+      // Schedule a reconnect after a short delay.
+      reconnectTimer = setTimeout(() => {
+        // Clear the timer reference.
+        reconnectTimer = null;
+
+        // Reconnect only if the effect is still active.
+        if (!stopped && firehose.status === "closed") {
+          firehose.connect();
+        }
+      }, RECONNECT_DELAY);
+    });
+
+    // Buffer processing from Step 4.
     const interval = setInterval(() => {
-      // If the buffer is empty, there's nothing to process.
+      // Skip processing if no entries are waiting.
       if (bufferRef.current.length === 0) return;
 
-      // Take the pending entries.
+      // Take all currently buffered entries.
       const batch = bufferRef.current;
 
-      // Replace the buffer with an empty array.
-      // New incoming entries will go into this new buffer.
+      // Reset the buffer for new incoming entries.
       bufferRef.current = [];
 
-      // Update React once for the entire batch.
+      // Update React state once for the entire batch.
       setLogs((prev) => {
-        // Make a Set containing IDs already in our retained logs.
+        // Build a Set of retained IDs.
         const seenIds = new Set(prev.map((log) => log.id));
 
-        // Begin with the logs we're currently retaining.
+        // Copy the currently retained logs.
         const updatedLogs = [...prev];
 
-        // Process the newly received entries in arrival order.
+        // Process new entries in arrival order.
         for (const entry of batch) {
-          // Ignore entries whose IDs are already known.
+          // Skip duplicate IDs.
           if (seenIds.has(entry.id)) continue;
 
-          // Record this ID to prevent future duplicates.
+          // Record the ID to prevent duplicates in this batch.
           seenIds.add(entry.id);
 
-          // Add the new entry to the end of our list.
+          // Append the unique entry.
           updatedLogs.push(entry);
         }
 
-        // If every entry was a duplicate, keep the old state.
+        // Avoid unnecessary state changes if nothing is new.
         if (updatedLogs.length === prev.length) return prev;
 
-        // Retain only the most recent 2,000 unique entries.
+        // Retain only the newest 2,000 entries.
         return updatedLogs.slice(-MAX_LOGS);
       });
     }, FLUSH_INTERVAL);
 
-    // Start delivering entries after registering the listener.
+    // Connect after registering our listeners.
     firehose.connect();
 
-    // React calls this function when cleaning up the effect.
+    // React runs this cleanup when removing the effect.
     return () => {
-      // Remove the entry listener.
-      unsubscribe();
+      // Mark this as an intentional shutdown.
+      stopped = true;
 
-      // Stop the buffer processing timer.
+      // Cancel any reconnect attempt still waiting.
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+      }
+
+      // Stop receiving entry and close events.
+      unsubscribeEntry();
+      unsubscribeClose();
+
+      // Stop the batching timer.
       clearInterval(interval);
 
-      // Close the connection.
+      // Close the Firehose connection.
       firehose.disconnect();
     };
   }, []);
