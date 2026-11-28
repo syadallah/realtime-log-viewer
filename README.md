@@ -108,3 +108,21 @@ problem yourself.
 - We use your submission as the starting point for the onsite, not as a pass/fail filter. We'll
   walk through your code together, talk through the decisions behind it, and build on it from
   there, so be comfortable explaining and discussing any part of what you submit.
+
+## Design notes
+
+### Data flow
+
+The Firehose sends logs to App.tsx, where I buffer incoming entries, remove duplicates by ID, and keep the latest 2,000 logs. React state holds the retained logs, while the UI renders them based on the selected filters and search. I kept the filtes and search controls in a separate component to make the code easier to maintain without adding unnecessary complexity.
+
+### One decision / trade-off
+
+I chose to batch incoming logs every 100 ms instead of updating React state for every entry. This introduces a small delay before logs appear, but reduces unnecessary renders and helps the UI stay responsive during bursts.
+
+### What I'd do next
+
+With more time, I'd refactor parts of the code, profile performance under heavier loads, and improve the styling and overall user experience. I'd also add an expandable detail view to inspect a log's full context and keyboard navigation to move quickly between entries.
+
+### AI note
+
+I used Claude to explore different rendering approaches, including pagination and virtualization, and to help with buffering and refactoring the React logic. I also used it for code cleanup and documentation. I reviewed the suggestions and chose approaches that kept the implementation simple.
