@@ -2,9 +2,12 @@ import { useEffect, useState, useRef } from "react";
 import { Workbench } from "./firehose/Workbench";
 import { firehose } from "./firehose/source";
 import { LogEntry } from "./firehose/types";
+import { LogFilters } from "./components/LogFilters";
 
 export default function App() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [selectedLevel, setSelectedLevel] = useState("all");
+  const [selectedService, setSelectedService] = useState("all");
   const bufferRef = useRef<LogEntry[]>([]);
 
   useEffect(() => {
@@ -113,6 +116,18 @@ export default function App() {
     };
   }, []);
 
+  const filteredLogs = logs.filter((log) => {
+    const matchesLevel = selectedLevel === "all" || log.level === selectedLevel;
+
+    const matchesService =
+      selectedService === "all" || log.service === selectedService;
+
+    return matchesLevel && matchesService;
+  });
+
+  // Build the list of services for the dropdown.
+  const uniqueServices = [...new Set(logs.map((log) => log.service))].sort();
+
   return (
     <main
       style={{
@@ -127,9 +142,22 @@ export default function App() {
         Realtime Log Stream Viewer
       </h1>
 
+      {/* Display the filters. */}
+      <LogFilters
+        selectedLevel={selectedLevel}
+        selectedService={selectedService}
+        services={uniqueServices}
+        onLevelChange={setSelectedLevel}
+        onServiceChange={setSelectedService}
+        onClear={() => {
+          setSelectedLevel("all");
+          setSelectedService("all");
+        }}
+      />
+
       {/* Display the incoming logs. */}
       <div>
-        {logs.map((log) => (
+        {filteredLogs.map((log) => (
           <div
             key={log.id}
             style={{
